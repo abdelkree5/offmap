@@ -51,6 +51,13 @@
   .findings .detail { color: var(--dim); word-break: break-word; }
   .file .actions { display: flex; gap: 10px; padding: 0 15px 14px; }
   .file .removed { padding: 0 15px 14px; color: var(--dim); font-size: 12.5px; }
+  .visible { padding: 0 15px 14px; display: flex; flex-direction: column; gap: 9px; align-items: flex-start; }
+  .visible .vh { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .07em; }
+  .visible .hint { color: var(--dim); font-size: 12px; }
+  .vrow { display: flex; align-items: center; gap: 9px; font-size: 13.5px; cursor: pointer; }
+  .vrow input { accent-color: var(--accent); }
+  .vrow .vlabel { color: var(--text); text-transform: capitalize; }
+  .vrow .vscore { color: var(--dim); font-size: 12px; }
   footer { margin-top: 34px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); padding-top: 18px; }
   code { background: #1e232b; padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
 </style>
@@ -64,6 +71,7 @@
       <span>Nothing is uploaded. It runs in this tab.</span>
       <span>The image is not re-encoded, so nothing is lost.</span>
       <span>Works offline once loaded.</span>
+      <span>Finds faces and screens on your device.</span>
     </div>
   </header>
 
@@ -83,12 +91,14 @@
   <div id="list"></div>
 
   <footer>
-    Offmap removes the Exif block, XMP packets, IPTC captions and JPEG comments from a JPEG by dropping those container segments, and drops the text, time and Exif chunks from a PNG. The compressed image data is copied through untouched. It does not remove what is drawn into the pixels themselves, and it cannot see metadata inside HEIC or video files.
-    <br>Built for Syntax Hacks 2026. <a href="https://github.com/abdelkree5/offmap">Source</a>.
+    Offmap removes the Exif block, XMP packets, IPTC captions and JPEG comments from a JPEG by dropping those container segments, and drops the text, time and Exif chunks from a PNG. The compressed image data is copied through untouched, so the metadata path never re-encodes the picture. It does not remove what is drawn into the pixels themselves, and it cannot see metadata inside HEIC or video files.
+    <br><strong>What is visible.</strong> The second half of Offmap looks at the picture itself, finds faces, phones, laptops, TVs and books, and blurs the ones you tick. That step does re-encode, because changing pixels means writing new pixels. The detection models download once, from a public model host, and after that the page works offline. Nothing is ever uploaded, and no server sees your photo.
+    <br>Built for Cosmo Hacks 2026 and MACHINE AGE 2027. <a href="https://github.com/abdelkree5/offmap">Source</a>.
   </footer>
 </div>
 <script src="exif.js"></script>
 <script src="clean.js"></script>
+<script src="vision.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
