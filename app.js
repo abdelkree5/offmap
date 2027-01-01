@@ -66,6 +66,10 @@
           '. Re-read after cleaning: ' + f.afterFindings + ' finding' + (f.afterFindings === 1 ? '' : 's') + '.'));
       }
 
+      if (f.meta && (f.meta.kind === 'jpeg' || f.meta.kind === 'png')) {
+        card.appendChild(visibleBlock(f));
+      }
+
       var actions = el('div', 'actions');
       if (f.cleaned) {
         var dl = el('button', 'primary', 'Download');
@@ -85,7 +89,7 @@
   }
 
   function addFile(file) {
-    var entry = { name: file.name, size: file.size, cleaned: false, findings: [], removed: [] };
+    var entry = { name: file.name, size: file.size, cleaned: false, findings: [], removed: [], regions: null, detecting: false };
     var reader = new FileReader();
     reader.onload = function () {
       entry.buffer = reader.result;
@@ -113,6 +117,94 @@
     entry.afterFindings = window.OffmapExif.findings(after).length;
     entry.cleaned = true;
     render();
+  }
+
+  function ensureImg(entry) {
+    if (entry.img) return Promise.resolve(entry.img);
+    var blob = new Blob([entry.buffer], { type: entry.meta.kind === 'png' ? 'image/png' : 'image/jpeg' });
+    var url = URL.createObjectURL(blob);
+    var img = new Image();
+    return new Promise(function (resolve, reject) {
+      img.onload = function () { entry.img = img; entry.imgUrl = url; resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('could not read the picture')); };
+      img.src = url;
+    });
+  }
+
+  function visibleBlock(f) {
+    var box = el('div', 'visible');
+    if (f.regions === null) {
+      var b = el('button', 'ghost', f.detecting ? 'Looking at the picture\u2026' : 'Check what is visible');
+      b.disabled = !!f.detecting;
+      b.addEventListener('click', function () { detectVisible(f); });
+      box.appendChild(b);
+      box.appendChild(el('span', 'hint', 'Finds faces and screens in this tab. Nothing is uploaded.'));
+      return box;
+    }
+    if (f.detectError) {
+      box.appendChild(el('div', 'removed', 'Could not read the picture: ' + f.detectError));
+      return box;
+    }
+    if (!f.regions.length) {
+      box.appendChild(el('div', 'removed', 'No faces or screens found in the picture.'));
+      return box;
+    }
+    box.appendChild(el('div', 'vh', f.regions.length + ' thing' + (f.regions.length === 1 ? '' : 's') + ' you may not want to share'));
+    f.regions.forEach(function (r) {
+      var row = el('label', 'vrow');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = r.on !== false;
+      cb.addEventListener('change', function () { r.on = cb.checked; });
+      row.appendChild(cb);
+      row.appendChild(el('span', 'vlabel', r.label));
+      row.appendChild(el('span', 'vscore', Math.round((r.score || 0) * 100) + '%'));
+      box.appendChild(row);
+    });
+    var btn = el('button', 'primary', 'Blur selected and download');
+    btn.addEventListener('click', function () { blurSelected(f); });
+    box.appendChild(btn);
+    box.appendChild(el('span', 'hint', 'This one re-encodes the picture, because the pixels change.'));
+    return box;
+  }
+
+  function detectVisible(entry) {
+    entry.detecting = true;
+    entry.detectError = null;
+    render();
+    ensureImg(entry).then(function (img) {
+      return window.OffmapVision.detect(img);
+    }).then(function (res) {
+      entry.regions = res.regions.map(function (r) { r.on = true; return r; });
+      entry.detectMs = res.ms.total;
+      entry.detecting = false;
+      render();
+    }).catch(function (err) {
+      entry.regions = [];
+      entry.detectError = err && err.message ? err.message : 'detection failed';
+      entry.detecting = false;
+      render();
+    });
+  }
+
+  function blurSelected(entry) {
+    var on = (entry.regions || []).filter(function (r) { return r.on !== false; });
+    if (!on.length) return;
+    ensureImg(entry).then(function (img) {
+      var canvas = window.OffmapVision.redact(img, on);
+      canvas.toBlob(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        var dot = entry.name.lastIndexOf('.');
+        var base = dot > 0 ? entry.name.slice(0, dot) : entry.name;
+        a.href = url;
+        a.download = base + '-redacted.jpg';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }, 'image/jpeg', 0.92);
+    });
   }
 
   function download(entry) {
